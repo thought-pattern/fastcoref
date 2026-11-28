@@ -8,7 +8,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
-ignore = ["E501", "N811", "UP038"]
+ignore = ["E501", "N811"]
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
