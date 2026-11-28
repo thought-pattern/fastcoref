@@ -219,7 +219,7 @@ class FCorefModel(BertPreTrainedModel):
         loss = per_example_loss.mean()
         return loss
 
-    def get_mention_mask(self, mention_logits_or_weights, attention_mask=False):
+    def get_mention_mask(self, mention_logits_or_weights, attention_mask):
         """
         Returns a tensor of size [batch_size, seq_length, seq_length] where valid spans
         (start <= end < start + max_span_length) on non-padding tokens are 1 and the rest are 0.
@@ -235,7 +235,7 @@ class FCorefModel(BertPreTrainedModel):
             mention_mask = mention_mask * token_valid.unsqueeze(-1) * token_valid.unsqueeze(-2) * contiguous_valid
         return mention_mask
 
-    def calc_mention_logits(self, start_mention_reps, end_mention_reps, attention_mask=False):
+    def calc_mention_logits(self, start_mention_reps, end_mention_reps, attention_mask):
         start_mention_logits = self.mention_start_classifier(start_mention_reps).squeeze(-1)  # [batch_size, seq_length]
         end_mention_logits = self.mention_end_classifier(end_mention_reps).squeeze(-1)  # [batch_size, seq_length]
 
