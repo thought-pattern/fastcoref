@@ -214,8 +214,11 @@ class FCorefModel(BertPreTrainedModel):
 
         losses = losses * span_mask
         per_example_loss = torch_sum(losses, dim=-1)  # [batch_size]
-
-        per_example_loss = per_example_loss / losses.size(-1)
+        valid_spans = torch_sum(span_mask, dim=-1)  # [batch_size]
+        has_valid = valid_spans > 0
+        if not has_valid.any():
+            return losses.sum() * 0.0
+        per_example_loss = per_example_loss[has_valid] / valid_spans[has_valid]
         loss = per_example_loss.mean()
         return loss
 

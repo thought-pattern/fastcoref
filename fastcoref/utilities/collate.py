@@ -14,6 +14,8 @@ class LeftOversCollator:
     """Split padded documents into fixed-length segments and carry a shorter final segment as leftovers."""
 
     def __init__(self, tokenizer, device, max_segment_len):
+        if type(max_segment_len) is not int or max_segment_len <= 0:
+            raise ValueError("max_segment_len must be a positive integer")
         self.tokenizer = tokenizer
         self.device = device
         self.max_segment_len = max_segment_len
@@ -102,6 +104,8 @@ class DynamicBatchSampler:
     """
 
     def __init__(self, dataset, collator, max_tokens, max_segment_len, max_doc_len=False):
+        if type(max_segment_len) is not int or max_segment_len <= 0:
+            raise ValueError("max_segment_len must be a positive integer")
         self.max_tokens = max_tokens
         self.dataset = dataset.sort("length", reverse=False)
         self.collator = collator

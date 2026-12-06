@@ -275,9 +275,13 @@ class LingMessModel(BertPreTrainedModel):
         # zero the loss of padded spans
         span_mask = span_mask.unsqueeze(1)  # [batch_size, 1, max_k]
         losses = losses * span_mask  # [batch_size, num_cats, max_k]
+        valid_spans = span_mask.sum(dim=-1)  # [batch_size, 1]
+        has_valid = valid_spans.squeeze(-1) > 0
+        if not has_valid.any():
+            return losses.sum() * 0.0
 
-        # normalize loss by spans
-        per_span_loss = losses.mean(dim=-1)  # [batch_size, num_cats + 1]
+        # normalize loss by valid spans
+        per_span_loss = losses.sum(dim=-1)[has_valid] / valid_spans[has_valid]  # [valid_batch, num_cats + 1]
 
         # normalize loss by document
         loss_per_cat = per_span_loss.mean(dim=0)  # [num_cats + 1]
