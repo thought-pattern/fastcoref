@@ -107,7 +107,11 @@ class DynamicBatchSampler:
         if type(max_segment_len) is not int or max_segment_len <= 0:
             raise ValueError("max_segment_len must be a positive integer")
         self.max_tokens = max_tokens
-        self.dataset = dataset.sort("length", reverse=False)
+        self.dataset = (
+            sorted(dataset, key=lambda example: example.get("length", 0), reverse=False)
+            if isinstance(dataset, list)
+            else dataset.sort("length", reverse=False)
+        )
         self.collator = collator
         self.max_segment_len = max_segment_len
         self.max_doc_len = max_doc_len

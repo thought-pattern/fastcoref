@@ -257,7 +257,7 @@ class LingMessModel(BertPreTrainedModel):
         categories_labels = np_zeros((batch_size, max_k, max_k)) - 1
         for b in range(batch_size):
             for i in range(max_k):
-                for j in list(range(max_k))[:i]:
+                for j in range(i):
                     categories_labels[b, i, j] = get_category_id(spans[b][i], spans[b][j])
 
         categories_labels = torch_tensor(categories_labels, device=self.device)
@@ -459,28 +459,15 @@ class LingMessModel(BertPreTrainedModel):
 
         final_logits = categories_logits * categories_masks
         final_logits = final_logits.sum(dim=1) + topk_mention_logits
-        categories_logits = categories_logits + topk_mention_logits.unsqueeze(1)
 
         # lower logits of padded spans or different category.
         final_logits = self.mask_antecedent_logits(final_logits, span_mask)
-        categories_logits = self.mask_category_antecedent_logits(
-            categories_logits,
-            span_mask,
-            categories_masks,
-        )
 
         # adding zero logits for null span
         final_logits = torch_cat(
             (final_logits, torch_zeros((batch_size, max_k, 1), device=self.device)),
             dim=-1,
         )  # [batch_size, max_k, max_k + 1]
-        categories_logits = torch_cat(
-            (
-                categories_logits,
-                torch_zeros((batch_size, self.num_cats, max_k, 1), device=self.device),
-            ),
-            dim=-1,
-        )  # [batch_size, num_cats, max_k, max_k + 1]
 
         if return_all_outputs:
             outputs = (mention_start_ids, mention_end_ids, mention_logits, final_logits)
@@ -488,6 +475,19 @@ class LingMessModel(BertPreTrainedModel):
             outputs = tuple()
 
         if gold_clusters is not False:
+            categories_logits = categories_logits + topk_mention_logits.unsqueeze(1)
+            categories_logits = self.mask_category_antecedent_logits(
+                categories_logits,
+                span_mask,
+                categories_masks,
+            )
+            categories_logits = torch_cat(
+                (
+                    categories_logits,
+                    torch_zeros((batch_size, self.num_cats, max_k, 1), device=self.device),
+                ),
+                dim=-1,
+            )  # [batch_size, num_cats, max_k, max_k + 1]
             clusters_labels = self.get_clusters_labels(mention_start_ids, mention_end_ids, gold_clusters)
             all_labels = self.get_all_labels(clusters_labels, categories_masks)
             all_logits = torch_cat((categories_logits, final_logits.unsqueeze(1)), dim=1)

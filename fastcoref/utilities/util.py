@@ -159,12 +159,8 @@ def tokenize_with_spacy(texts, nlp):
 
     tokenized_texts = {"tokens": [], "offset_mapping": []}
 
-    # Edge case - Also disable other custom components
-    all_pipe_names = nlp.pipe_names
-    tokenizer_pipe_names = ["tok2vec"]
-
-    disabled_pipe_names = [pipe_name for pipe_name in all_pipe_names if pipe_name not in tokenizer_pipe_names]
-    docs = nlp.pipe(texts, disable=disabled_pipe_names)
+    # Only tokenization is needed; disabling all pipeline components skips unused neural components like tok2vec.
+    docs = nlp.pipe(texts, disable=list(nlp.pipe_names))
     for doc in docs:
         tokens, offset_mapping = handle_doc(doc)
         tokenized_texts.get("tokens", []).append(tokens)
@@ -305,8 +301,7 @@ def get_category_id(mention, antecedent):
         computed_return_value = CATEGORIES.get("match", "")
         return computed_return_value
 
-    union = mention.union(antecedent)
-    if len(union) == max(len(mention), len(antecedent)):
+    if mention <= antecedent or antecedent <= mention:
         computed_return_value = CATEGORIES.get("contain", "")
         return computed_return_value
 
