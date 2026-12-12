@@ -7,7 +7,6 @@ from logging import (
     getLogger as logging_getLogger,
 )
 
-from datasets import Dataset
 from numpy import empty as np_empty, float32 as np_float32, nonzero as np_nonzero
 from spacy.language import Language
 from torch import cuda as torch_cuda, device as torch_device, no_grad as torch_no_grad
@@ -165,12 +164,17 @@ class CorefResult:
                 continue
             selected.append((start, end, canonical))
 
-        selected.sort(key=lambda item: item[0], reverse=True)
         if isinstance(self.text, str):
-            resolved = self.text
+            selected.sort(key=lambda item: item[0])
+            pieces = []
+            cursor = 0
             for start, end, replacement in selected:
-                resolved = resolved[:start] + replacement + resolved[end:]
-            return resolved
+                pieces.append(self.text[cursor:start])
+                pieces.append(replacement)
+                cursor = end
+            pieces.append(self.text[cursor:])
+            return "".join(pieces)
+        selected.sort(key=lambda item: item[0], reverse=True)
         resolved_tokens = [str(token) for token in self.text]
         for start, end, replacement in selected:
             resolved_tokens[start:end] = [replacement]
@@ -258,28 +262,36 @@ class CorefModel:
     def create_dataset(self, texts, is_split_into_words):
         logger.info(f"Tokenize {len(texts)} inputs...")
 
-        # Save original text ordering for later use
-        dataset = {"text": texts, "idx": range(len(texts))}
-        if is_split_into_words:
-            dataset["tokens"] = texts
-
-        dataset = Dataset.from_dict(dataset)
-        if is_split_into_words:
-            dataset = dataset.map(
-                encode_pretokenized,
-                batched=True,
-                batch_size=10000,
-                fn_kwargs={"tokenizer": self.tokenizer},
-            )
-        else:
-            dataset = dataset.map(
-                encode_text,
-                batched=True,
-                batch_size=10000,
-                fn_kwargs={"tokenizer": self.tokenizer, "nlp": self.nlp},
-            )
-
-        return dataset
+        examples = []
+        batch_size = 10000
+        for batch_start in range(0, len(texts), batch_size):
+            batch_texts = list(texts[batch_start : batch_start + batch_size])
+            batch = {"text": batch_texts}
+            if is_split_into_words:
+                batch["tokens"] = batch_texts
+                encoded = encode_pretokenized(batch, tokenizer=self.tokenizer)
+            else:
+                encoded = encode_text(batch, tokenizer=self.tokenizer, nlp=self.nlp)
+            tokens_col = encoded.get("tokens", [])
+            input_ids_col = encoded.get("input_ids", [])
+            length_col = encoded.get("length", [])
+            subtoken_map_col = encoded.get("subtoken_map", [])
+            new_token_map_col = encoded.get("new_token_map", [])
+            offset_mapping_col = encoded.get("offset_mapping", [])
+            for offset, text_item in enumerate(batch_texts):
+                examples.append(
+                    {
+                        "text": text_item,
+                        "idx": batch_start + offset,
+                        "tokens": tokens_col[offset],
+                        "input_ids": input_ids_col[offset],
+                        "length": length_col[offset],
+                        "subtoken_map": subtoken_map_col[offset],
+                        "new_token_map": new_token_map_col[offset],
+                        "offset_mapping": offset_mapping_col[offset],
+                    }
+                )
+        return examples
 
     def prepare_batches(self, dataset, max_tokens_in_batch):
         dataloader = DynamicBatchSampler(
@@ -300,9 +312,10 @@ class CorefModel:
         with torch_no_grad():
             outputs = self.model(batch, return_all_outputs=True)
 
-        outputs_np = tuple(tensor.cpu().numpy() for tensor in outputs)
-
-        span_starts, span_ends, _, coref_logits = outputs_np
+        span_starts_t, span_ends_t, _, coref_logits_t = outputs
+        span_starts = span_starts_t.cpu().numpy()
+        span_ends = span_ends_t.cpu().numpy()
+        coref_logits = coref_logits_t.cpu().numpy()
         doc_indices, mention_to_antecedent = create_mention_to_antecedent(span_starts, span_ends, coref_logits)
 
         results = []
