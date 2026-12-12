@@ -7,9 +7,12 @@ from scipy.optimize import linear_sum_assignment
 
 
 def f1(p_num, p_den, r_num, r_den, beta=1):
+    if isinstance(beta, bool) or beta < 0:
+        raise ValueError("beta must be a non-negative number")
     p = 0 if p_den == 0 else p_num / float(p_den)
     r = 0 if r_den == 0 else r_num / float(r_den)
-    computed_return_value = 0 if p + r == 0 else (1 + beta * beta) * p * r / (beta * beta * p + r)
+    denominator = beta * beta * p + r
+    computed_return_value = 0 if denominator == 0 else (1 + beta * beta) * p * r / denominator
     return computed_return_value
 
 

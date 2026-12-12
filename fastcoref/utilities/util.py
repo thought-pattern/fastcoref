@@ -225,7 +225,16 @@ def create_clusters(mention_to_antecedent):
     clusters, mention_to_cluster = [], {}
     for mention, antecedent in mention_to_antecedent:
         mention, antecedent = tuple(mention), tuple(antecedent)
-        if antecedent in mention_to_cluster:
+        if antecedent in mention_to_cluster and mention in mention_to_cluster:
+            antecedent_idx = mention_to_cluster[antecedent]
+            mention_idx = mention_to_cluster[mention]
+            if antecedent_idx != mention_idx:
+                for member in clusters[mention_idx]:
+                    if member not in clusters[antecedent_idx]:
+                        clusters[antecedent_idx].append(member)
+                    mention_to_cluster[member] = antecedent_idx
+                clusters[mention_idx] = []
+        elif antecedent in mention_to_cluster:
             cluster_idx = mention_to_cluster[antecedent]
             if mention not in clusters[cluster_idx]:
                 clusters[cluster_idx].append(mention)
@@ -241,7 +250,7 @@ def create_clusters(mention_to_antecedent):
             mention_to_cluster[antecedent] = cluster_idx
             clusters.append([antecedent, mention])
 
-    clusters = [tuple(cluster) for cluster in clusters]
+    clusters = [tuple(cluster) for cluster in clusters if cluster]
     return clusters
 
 

@@ -216,7 +216,10 @@ class CorefModel:
         self.enable_progress_bar = enable_progress_bar
 
         config = AutoConfig.from_pretrained(self.model_name_or_path, revision=self.revision)
-        self.max_segment_len = config.coref_head.get("max_segment_len", False)
+        raw_segment_len = config.coref_head.get("max_segment_len", False)
+        if type(raw_segment_len) is not int or raw_segment_len <= 0:
+            raise ValueError("coref_head.max_segment_len must be a positive integer")
+        self.max_segment_len = raw_segment_len
         self.max_doc_len = config.coref_head.get("max_doc_len", False) if "max_doc_len" in config.coref_head else False
 
         self.tokenizer = AutoTokenizer.from_pretrained(
@@ -229,7 +232,7 @@ class CorefModel:
             self.collator = LeftOversCollator(
                 tokenizer=self.tokenizer,
                 device=self.device,
-                max_segment_len=config.coref_head.get("max_segment_len", False),
+                max_segment_len=self.max_segment_len,
             )
         else:
             raise NotImplementedError(
@@ -387,7 +390,7 @@ class CorefModel:
                 elif all([isinstance(t, str) for t in texts]):
                     # ... list of strings
                     return True
-                elif all([isinstance(t, (list, tuple)) for t in texts]):
+                elif is_split_into_words and all([isinstance(t, (list, tuple)) for t in texts]):
                     # ... list with an empty list or with a list of strings
                     computed_return_value = all(all(isinstance(word, str) for word in t) for t in texts)
                     return computed_return_value
