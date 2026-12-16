@@ -7,4 +7,4 @@ torch==2.15.0
 sentencepiece==0.2.3
 transformers==5.26.0
 datasets==5.2.0
-protobuf==7.36.2
+protobuf==7.37.0
